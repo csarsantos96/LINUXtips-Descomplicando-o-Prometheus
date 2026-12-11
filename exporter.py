@@ -1,5 +1,5 @@
+
 import requests
-import json
 import time
 from prometheus_client import start_http_server, Gauge
 
@@ -11,51 +11,98 @@ def pega_numero_astronautas():
     Pega o número de astronautas que estão no espaço.
     """
     try:
-        response = requests.get(url_numero_pessoas)
+        response = requests.get(url_numero_pessoas, timeout=10)
+        response.raise_for_status()
         data = response.json()
         return data['number']
     except Exception as e:
-        print("Tivemos problemas para acessar a URL")
-        raise e
+        print(f"Tivemos problemas para acessar a URL: {e}")
+        raise 
+    
+def pega_nome_astronautas():
+    """
+    Pega os nomes dos astronautas que estão no espaço.
+    """
+    try:
+        response = requests.get(url_numero_pessoas, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+
+        return data['people']
+
+    except Exception as e:
+        print(f"Tivemos problemas para acessar a URL: {e}")
+        raise
+
 
 def atualiza_metricas():
-    try:
-        """
-            Atualiza a metrica com o numero de astronautas no espaço
-        """
-        numero_pessoas = Gauge('numero_de_astronautas', ' Número de astronautas no espaço')
-        while True:
-            numero_pessoas.set(pega_numero_astronautas())
-            time.sleep(10)
-            print("O número de Astronautas no espaço nesse momento é: %s" % pega_numero_astronautas())
-    except Exception as e:
-        print("Tivemos problemas em atualizar a métrica!")
-        raise e   
-    
-def inicia_exporter():
+    """
+    Atualiza as métricas dos astronautas no espaço.
+    """
+
+    numero_pessoas = Gauge(
+        'numero_de_astronautas',
+        'Número de astronautas no espaço'
+    )
+
+    # Nova métrica
+    nome_pessoas = Gauge(
+        'nomes_dos_astronautas',
+        'Nomes dos astronautas no espaço',
+        ['nome']
+    )
+
+    while True:
         try:
-            """
-                Iniciar o HTTP server
-            """
-            start_http_server(8898)
-            return True
+            quantidade = pega_numero_astronautas()
+            numero_pessoas.set(quantidade)
+
+            nomes = pega_nome_astronautas()
+
+            print(f"Número de astronautas: {quantidade}")
+
+            nome_pessoas.clear()
+
+            for pessoa in nomes:
+                nome_pessoas.labels(
+                    nome=pessoa['name']
+                ).set(1)
+
+                print(f"Astronauta: {pessoa['name']}")
+
         except Exception as e:
-            print("Tivemos problemas em atualizar a métrica!")
-            raise e   
+            print(f"Tivemos problemas em atualizar a métrica: {e}")
+
+        time.sleep(10)
+
+
+
+def inicia_exporter():
+    """
+    Inicia o HTTP Server.
+    """
+    try:
+        start_http_server(8898)
+        return True
+
+    except Exception as e:
+        print(f"Tivemos problemas ao iniciar o HTTP Server: {e}")
+        raise
+
 
 def main():
+    """
+    Função principal que chama as demais funções.
+    """
     try:
-        """
-        A nossa função principal que irá chamar as demais
-        """
-        
         inicia_exporter()
-        print("HTTP Sever iniciado")
+        print("HTTP Server iniciado")
         atualiza_metricas()
+
     except Exception as e:
-        print("Tivemos problemas na inicialização do nosso exporter")
+        print(f"Tivemos problemas na inicialização do exporter: {e}")
         exit(1)
-        
+
+
 if __name__ == '__main__':
     main()
-    exit(0)
