@@ -52,6 +52,43 @@ The custom metric is named `numero_de_astronautas` (Portuguese for “number of 
 
 Stop the exporter with `Ctrl+C`.
 
+## Run with Docker
+
+The project includes a `Dockerfile` based on `python:3.15-alpine`. It sets `/app` as the working directory, installs the dependencies from `requirements.txt` with `pip3 install --no-cache-dir`, copies the project files, and starts the exporter with `python3 exporter.py`. The image also includes OCI labels for the author, description, and version (`1.0.0`).
+
+With Docker installed and running, build the image from this project's directory:
+
+```bash
+docker build -t astronauts-exporter:1.0.0 .
+```
+
+Start the container and publish the metrics port:
+
+```bash
+docker run -d --name astronauts-exporter -p 8898:8898 astronauts-exporter:1.0.0
+```
+
+The container needs internet access to query the Open Notify API. Check the metrics from the host:
+
+```bash
+curl http://localhost:8898/metrics
+```
+
+Inspect container logs:
+
+```bash
+docker logs astronauts-exporter
+```
+
+Python output may be buffered when running in the background, so console messages may take time to appear in the logs.
+
+Stop and remove the container when finished:
+
+```bash
+docker stop astronauts-exporter
+docker rm astronauts-exporter
+```
+
 ## Configure Prometheus
 
 Add this job under `scrape_configs` in your `prometheus.yml`:
@@ -86,8 +123,10 @@ A value of `1` means the scrape succeeded; `0` means it failed.
 
 ```text
 .
-├── exporter.py  # API requests, Gauge updates, and HTTP metrics server
-└── README.md
+├── Dockerfile        # Container image definition
+├── exporter.py       # API requests, Gauge updates, and HTTP metrics server
+├── README.md
+└── requirements.txt  # Python dependencies installed in the image
 ```
 
 ## Current limitations
