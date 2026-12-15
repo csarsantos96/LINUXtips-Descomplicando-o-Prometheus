@@ -4,7 +4,19 @@ import time
 from prometheus_client import start_http_server, Gauge
 
 url_numero_pessoas = "http://api.open-notify.org/astros.json"
+url_local_ISS = "http://api.open-notify.org/iss-now.json"
 
+def pega_local_ISS():
+    """
+            Pegar local atual da ISS
+    """
+    try:
+        response = requests.get(url_local_ISS)
+        data = response.json()
+        return data['iss_position']
+    except Exception as e:
+        print(f"Tivemos problemas para acessar a URL para capturar a localização da ISS")
+        raise e
 
 def pega_numero_astronautas():
     """
@@ -14,7 +26,9 @@ def pega_numero_astronautas():
         response = requests.get(url_numero_pessoas, timeout=10)
         response.raise_for_status()
         data = response.json()
+        
         return data['number']
+    
     except Exception as e:
         print(f"Tivemos problemas para acessar a URL: {e}")
         raise 
@@ -37,26 +51,36 @@ def pega_nome_astronautas():
 
 def atualiza_metricas():
     """
-    Atualiza as métricas dos astronautas no espaço.
-    """
+    Atualiza as métricas com os nomes dos astronautas, quantidade de astronautas na ISS e a localização da ISS.
+    """ 
+    
+    
 
     numero_pessoas = Gauge(
         'numero_de_astronautas',
         'Número de astronautas no espaço'
     )
 
-    # Nova métrica
     nome_pessoas = Gauge(
         'nomes_dos_astronautas',
         'Nomes dos astronautas no espaço',
         ['nome']
     )
+    
+    longitude = Gauge('longitude_iss', 'Longitude atual da ISS' )
+    latitude = Gauge('latitude_iss', 'Latitude atual da ISS' )
 
     while True:
         try:
             quantidade = pega_numero_astronautas()
             numero_pessoas.set(quantidade)
-
+            
+            posicao = pega_local_ISS()
+            longitude.set(float(posicao['longitude']))
+            latitude.set(float(posicao['latitude']))
+            
+            print(f"A longitude atual da ISS é: {posicao['longitude']}")
+            print(f"A latitude atual da ISS é: {posicao['latitude']}")
             nomes = pega_nome_astronautas()
 
             print(f"Número de astronautas: {quantidade}")
