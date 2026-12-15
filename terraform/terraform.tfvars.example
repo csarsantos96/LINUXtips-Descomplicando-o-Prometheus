@@ -1,0 +1,4 @@
+aws_region   = "us-east-1"
+project_name = "cloud-native-observability-lab"
+environment  = "dev"
+owner        = "Cesar"
