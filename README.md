@@ -1,6 +1,6 @@
-# Astronauts Prometheus Exporter
+# cloud-native-observability-lab
 
-A small Python exporter developed as a Day 1 exercise for the **LINUXtips Descomplicando o Prometheus** course. It retrieves the number and names of people currently in space, along with the current ISS position, from the Open Notify API and exposes them as Prometheus metrics.
+An observability lab with a custom Python Prometheus exporter. It retrieves the number and names of people currently in space, along with the current ISS position, from the Open Notify API and exposes them as Prometheus metrics.
 
 ## Learning goals
 
@@ -93,13 +93,13 @@ The project includes a `Dockerfile` based on `python:3.15-alpine`. It sets `/app
 With Docker installed and running, build the image from this project's directory:
 
 ```bash
-docker build -t astronauts-exporter:1.0.0 .
+docker build -t cloud-native-observability-lab:1.0.0 .
 ```
 
 Start the container and publish the metrics port:
 
 ```bash
-docker run -d --name astronauts-exporter -p 8898:8898 astronauts-exporter:1.0.0
+docker run -d --name cloud-native-observability-lab -p 8898:8898 cloud-native-observability-lab:1.0.0
 ```
 
 The container needs internet access to query the Open Notify API. Check the metrics from the host:
@@ -111,7 +111,7 @@ curl http://localhost:8898/metrics
 Inspect container logs:
 
 ```bash
-docker logs astronauts-exporter
+docker logs cloud-native-observability-lab
 ```
 
 Python output may be buffered when running in the background, so console messages may take time to appear in the logs.
@@ -119,8 +119,8 @@ Python output may be buffered when running in the background, so console message
 Stop and remove the container when finished:
 
 ```bash
-docker stop astronauts-exporter
-docker rm astronauts-exporter
+docker stop cloud-native-observability-lab
+docker rm cloud-native-observability-lab
 ```
 
 ## Configure Prometheus
@@ -129,7 +129,7 @@ Add this job under `scrape_configs` in your `prometheus.yml`:
 
 ```yaml
 scrape_configs:
-  - job_name: astronauts_exporter
+  - job_name: cloud-native-observability-lab
     scrape_interval: 10s
     static_configs:
       - targets: ["localhost:8898"]
@@ -164,19 +164,67 @@ latitude_iss
 To check whether Prometheus can scrape the exporter, use:
 
 ```promql
-up{job="astronauts_exporter"}
+up{job="cloud-native-observability-lab"}
 ```
 
 A value of `1` means the scrape succeeded; `0` means it failed.
+
+## Development checks and tests
+
+Inside the virtual environment, install the runtime and development dependencies:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+| Tool | Purpose | Local command |
+| --- | --- | --- |
+| Ruff | Lint Python code for issues such as unused imports and undefined names. | `ruff check .` |
+| pytest | Run automated tests. | `python -m pytest -v` |
+| Trivy | Scan the Docker image for known vulnerabilities. | See the image scan command below. |
+
+The current test in `tests/test_exporter.py` checks that `pega_numero_astronautas()` returns the `number` field from an API response. It uses `unittest.mock.patch` to replace `requests.get`, so it makes no real network request. It does not yet cover the other API functions, error handling, or the metrics endpoint.
+
+Ruff uses its default configuration; the repository does not currently define custom lint rules. To check formatting separately, run:
+
+```bash
+ruff format --check .
+```
+
+## Continuous integration and image security
+
+The GitHub Actions workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and on pull requests targeting `main`. It uses an `ubuntu-latest` runner with read-only repository contents permissions.
+
+The pipeline performs these steps:
+
+1. Check out the repository.
+2. Build the Docker image as `cloud-native-observability-lab:ci`.
+3. Scan the image with Trivy for **HIGH** and **CRITICAL** vulnerabilities, including findings without an available fix.
+
+Trivy prints a table and returns exit code `1` if matching vulnerabilities remain after applying `.trivyignore`, causing the CI job to fail. The workflow builds and scans the image; it does not publish or deploy it. Ruff and pytest are currently local checks and are not executed by this workflow.
+
+To reproduce the image scan locally with Docker and the Trivy CLI installed:
+
+```bash
+docker build -t cloud-native-observability-lab:ci .
+trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed=false --exit-code 1 --ignorefile .trivyignore cloud-native-observability-lab:ci
+```
+
+The repository contains a temporary exception for `CVE-2025-47273`, expiring on **2027-01-15**. The investigation and review conditions are recorded in [the security exception document](docs/security/CVE-2025-47273.md). Other matching findings continue to block the pipeline.
 
 ## Project structure
 
 ```text
 .
-├── Dockerfile        # Container image definition
-├── exporter.py       # API requests, Gauge updates, and HTTP metrics server
+├── .github/workflows/ci.yml  # Docker build and Trivy scan
+├── .trivyignore             # Temporary vulnerability exceptions
+├── docs/security/           # Security investigation records
+├── tests/test_exporter.py   # Mocked API unit test
+├── Dockerfile               # Container image definition
+├── exporter.py              # API requests, Gauge updates, and HTTP metrics server
 ├── README.md
-└── requirements.txt  # Python dependencies installed in the image
+├── requirements-dev.txt     # Runtime dependencies, Ruff, and pytest
+└── requirements.txt         # Python dependencies installed in the image
 ```
 
 ## Current limitations

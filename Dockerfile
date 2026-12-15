@@ -1,7 +1,8 @@
 FROM python:3.15-alpine
 
 LABEL org.opencontainers.image.authors="Cesar Santos"
-LABEL org.opencontainers.image.description="Prometheus Exporter"
+LABEL org.opencontainers.image.title="cloud-native-observability-lab"
+LABEL org.opencontainers.image.description="Observability lab with a custom Python Prometheus exporter"
 LABEL org.opencontainers.image.version="1.0.0"
 
 WORKDIR /app
