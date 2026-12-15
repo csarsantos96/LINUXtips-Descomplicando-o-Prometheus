@@ -1,0 +1,5 @@
+# CVE-2025-47273 - False positive
+# Setuptools is referenced in pip vendor metadata.
+# The affected package_index.py module is absent.
+# Reviewed: 2026-12-15
+CVE-2025-47273 exp:2027-01-15
